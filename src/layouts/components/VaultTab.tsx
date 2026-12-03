@@ -6,6 +6,9 @@ import type { PhoneTab } from "@/src/providers/NavigationProvider";
 
 interface VaultTabProps {
   isActive: boolean;
+  vaultStatus: "loading" | "ready" | "error";
+  retryVault: () => void;
+  vaultWriteError: boolean;
   savedVaultCards: SavedVaultCard[];
   setPhoneTab: (tab: PhoneTab) => void;
   updateVaultCardAnnotation: (cardId: string, annotation: string) => void;
@@ -14,7 +17,7 @@ interface VaultTabProps {
 }
 
 export const VaultTab: React.FC<VaultTabProps> = ({
-  isActive,
+  isActive, vaultStatus, retryVault, vaultWriteError,
   savedVaultCards,
   setPhoneTab,
   updateVaultCardAnnotation,
@@ -27,7 +30,10 @@ export const VaultTab: React.FC<VaultTabProps> = ({
       className={`w-full h-full sm:h-[85vh] sm:max-h-[850px] sm:min-h-[600px] sm:max-w-[420px] sm:rounded-[32px] sm:shadow-[0_20px_60px_rgba(0,0,0,0.15),0_8px_20px_rgba(0,0,0,0.1)] overflow-hidden relative bg-[#F5F3ED] flex flex-col justify-between ${isActive ? "block" : "hidden"}`}
       style={{ WebkitMaskImage: "-webkit-radial-gradient(white, black)" }}
     >
-      {savedVaultCards.length === 0 ? (
+      {vaultWriteError && <p role="alert">Your change could not be saved. Try it again.</p>}
+      {vaultStatus === "loading" ? <p role="status">Loading your vault…</p>
+        : vaultStatus === "error" ? <p role="alert">Your vault could not be loaded. <button onClick={retryVault}>Try again</button></p>
+        : savedVaultCards.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center text-center p-4 space-y-5">
           <div className="relative w-20 h-20 flex items-center justify-center">
             <div className="absolute inset-0 rounded-full bg-[#D4CFC5]/40 animate-breathe" />

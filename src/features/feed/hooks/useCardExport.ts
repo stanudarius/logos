@@ -62,6 +62,7 @@ export const useCardExport = (
             return;
           }
         } catch (e) {
+          if (e instanceof Error && e.name === "AbortError") return;
           console.warn("Web Share API failed, falling back to download", e);
         }
 

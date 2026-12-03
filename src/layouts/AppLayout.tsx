@@ -41,7 +41,7 @@ export const AppLayout: React.FC = () => {
     feedCards,
     activeTrailCards,
     isFetchingInfinite,
-    isFeedExhausted,
+    isFeedExhausted, feedError,
     fetchInfiniteFeed,
     trackCardInteraction,
     feedCardsRef,
@@ -74,7 +74,7 @@ export const AppLayout: React.FC = () => {
     savedVaultCards,
     savedVaultCardIds,
     toggleSaveToVault,
-    deleteFromVault,
+    deleteFromVault, vaultStatus, retryVault, vaultWriteError,
     updateVaultCardAnnotation,
     assignToFolder,
   } = useVaultContext();
@@ -167,6 +167,7 @@ export const AppLayout: React.FC = () => {
             isActive={phoneTab === "explore"}
             cards={feedCards}
             isLoading={isFetchingInfinite}
+            feedError={feedError}
             isFeedExhausted={isFeedExhausted}
             isTrailMode={false}
             onActiveCardChange={handleActiveCardChange}
@@ -190,7 +191,7 @@ export const AppLayout: React.FC = () => {
             onOpenDeepDive={handleOpenDeepDive}
           />
 
-          <VaultTab
+          <VaultTab vaultStatus={vaultStatus} retryVault={retryVault} vaultWriteError={vaultWriteError}
             isActive={phoneTab === "vault"}
             savedVaultCards={savedVaultCards}
             setPhoneTab={setPhoneTab}

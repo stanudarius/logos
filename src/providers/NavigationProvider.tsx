@@ -27,18 +27,24 @@ const NavigationContext = createContext<NavigationContextType | undefined>(
   undefined,
 );
 
-export const NavigationProvider: React.FC<{ children: ReactNode }> = ({
-  children,
+export const NavigationProvider: React.FC<{ children: ReactNode; enabled: boolean }> = ({
+  children, enabled,
 }) => {
-  const [phoneTab, setPhoneTab] = useState<PhoneTab>("explore");
+  const [phoneTab, setPhoneTab] = useState<PhoneTab>(() => {
+    const path = window.location.pathname;
+    if (path === "/vault") return "vault";
+    if (path === "/trails" || path === "/trail-view") return "trails";
+    return "explore";
+  });
   const [activeExploreIndex, setActiveExploreIndex] = useState(0);
   const [activeTrailIndex, setActiveTrailIndex] = useState(0);
 
-  const [isConstellationOpen, setIsConstellationOpen] = useState(false);
-  const [isZenModeOpen, setIsZenModeOpen] = useState(false);
+  const [isConstellationOpen, setIsConstellationOpen] = useState(() => window.location.pathname === "/constellation");
+  const [isZenModeOpen, setIsZenModeOpen] = useState(() => window.location.pathname === "/zen-mode");
   const [isDeepDiveOpen, setIsDeepDiveOpen] = useState(false);
 
   useEffect(() => {
+    if (!enabled) return;
     let route = `/${phoneTab}`;
     if (isZenModeOpen) route = "/zen-mode";
     else if (isConstellationOpen) route = "/constellation";
@@ -50,9 +56,10 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({
         window.history.replaceState(null, "", route);
       }
     }
-  }, [phoneTab, isZenModeOpen, isConstellationOpen]);
+  }, [enabled, phoneTab, isZenModeOpen, isConstellationOpen]);
 
   useEffect(() => {
+    if (!enabled) return;
     const handlePopState = () => {
       const path = window.location.pathname;
       if (path === "/zen-mode") {
@@ -80,7 +87,7 @@ export const NavigationProvider: React.FC<{ children: ReactNode }> = ({
 
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
+  }, [enabled]);
 
   const value = React.useMemo(
     () => ({

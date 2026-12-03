@@ -1,3 +1,4 @@
+import { feedStorage } from "./feedStorage";
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import type { FeedCard } from "@/src/features/feed/types";
 import { getRandomInterstitial } from "@/src/data/interstitials";
@@ -7,7 +8,10 @@ import { supabase } from "@/src/lib/supabase";
 
 export function useFeed(
   phoneTab: "explore" | "vault" | "trails" | "trail-view",
+  userId: string, enabled: boolean,
 ) {
+  const storage = useMemo(() => feedStorage(userId), [userId]);
+  const [feedError, setFeedError] = useState(false);
   const [feedCards, setFeedCards] = useState<FeedCard[]>([]);
   const [activeTrailCards, setActiveTrailCards] = useState<FeedCard[]>([]);
   const [isFetchingInfinite, setIsFetchingInfinite] = useState(false);
@@ -25,34 +29,19 @@ export function useFeed(
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    if (!enabled) return;
+    let active = true;
     const seedFromQuiz = async () => {
       try {
-        const localInterests = localStorage.getItem("sessionInterests");
-        const hasSeeded = localStorage.getItem("quizSeeded");
-
-        if (localInterests) {
-          try {
-            sessionInterests.current = JSON.parse(localInterests);
-          } catch (e) {}
-        }
-
-        if (hasSeeded) {
-          setIsQuizSeeded(true);
-          return;
-        }
-
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        if (!session?.user) return;
-
+        sessionInterests.current = storage.interests();
+        if (storage.seeded()) return;
         const { data } = await supabase
           .from("profiles")
           .select("quiz_preferences")
-          .eq("id", session.user.id)
+          .eq("id", userId)
           .single();
 
-        if (data?.quiz_preferences) {
+        if (active && data?.quiz_preferences) {
           const prefs = data.quiz_preferences as Record<string, string>;
           const initialConcepts: string[] = [];
 
@@ -96,21 +85,19 @@ export function useFeed(
               (sessionInterests.current[concept] || 0) + 10;
           });
 
-          localStorage.setItem(
-            "sessionInterests",
-            JSON.stringify(sessionInterests.current),
-          );
-          localStorage.setItem("quizSeeded", "true");
+          storage.write("sessionInterests", sessionInterests.current);
+          storage.write("quizSeeded", true);
         }
       } catch (err) {
         console.error("Failed to seed recommendations from quiz:", err);
       } finally {
-        setIsQuizSeeded(true);
+        if (active) setIsQuizSeeded(true);
       }
     };
 
-    seedFromQuiz();
-  }, []);
+    void seedFromQuiz();
+    return () => { active = false; };
+  }, [enabled, userId, storage]);
 
   const trackCardInteraction = useCallback(
     (index: number, weight: number) => {
@@ -136,25 +123,23 @@ export function useFeed(
               sortedInterests.slice(0, 100),
             );
           }
-          localStorage.setItem(
-            "sessionInterests",
-            JSON.stringify(sessionInterests.current),
-          );
+          storage.write("sessionInterests", sessionInterests.current);
         }, 1000);
       }
     },
-    [phoneTab],
+    [phoneTab, storage],
   );
 
   const fetchInfiniteFeed = useCallback(async () => {
     if (
       !isQuizSeeded ||
       isFetchingInfiniteRef.current ||
-      phoneTab === "trail-view" ||
+      phoneTab !== "explore" ||
       feedExhaustedRef.current
     )
       return;
     isFetchingInfiniteRef.current = true;
+    setFeedError(false);
     setIsFetchingInfinite(true);
 
     try {
@@ -163,17 +148,7 @@ export function useFeed(
         .slice(0, 3)
         .map(([topic]) => topic);
 
-      const localSeenRaw = localStorage.getItem("seenCards");
-      let localSeenIds: string[] = [];
-      if (localSeenRaw) {
-        try {
-          const parsed = JSON.parse(localSeenRaw);
-          if (Array.isArray(parsed)) localSeenIds = parsed;
-        } catch (e) {
-          console.error("Failed to parse seenCards:", e);
-        }
-      }
-
+      const localSeenIds = storage.seen();
       const currentSeenIds = feedCardsRef.current
         .filter((c) => c.layoutVariant !== "interstitial")
         .map((c) => c.base_id || c.id);
@@ -189,86 +164,46 @@ export function useFeed(
           },
         });
 
-      if (invokeError) {
-        const isExhausted =
-          invokeError.message?.includes("Feed exhausted") ||
-          invokeError.context?.status === 404 ||
-          (invokeError as any).status === 404 ||
-          invokeError.message?.includes("404") ||
-          JSON.stringify(invokeError).includes("404");
-
-        if (isExhausted) {
-          feedExhaustedRef.current = true;
-          setIsFeedExhausted(true);
-          setIsFetchingInfinite(false);
-          isFetchingInfiniteRef.current = false;
-          return;
-        }
-        throw invokeError;
-      }
-
-      if (!newFeedItems || newFeedItems.length === 0) {
+      if (invokeError) throw invokeError;
+      if (!Array.isArray(newFeedItems)) throw new Error("Invalid feed response");
+      if (newFeedItems.length === 0) {
         feedExhaustedRef.current = true;
         setIsFeedExhausted(true);
         setIsFetchingInfinite(false);
         isFetchingInfiniteRef.current = false;
         return;
       }
-      setFeedCards((prev) => {
-        const newFeed = [...prev];
-        let currentCount = prev.filter(
-          (c) => c.layoutVariant !== "interstitial",
-        ).length;
+      const newFeed = [...feedCardsRef.current];
+      let currentCount = feedCardsRef.current.filter(
+        (c) => c.layoutVariant !== "interstitial",
+      ).length;
 
-        newFeedItems.forEach((card) => {
-          newFeed.push(card);
-          currentCount++;
-          if (currentCount % 4 === 0) {
-            const interstitial = getRandomInterstitial();
-            newFeed.push({ ...interstitial, id: `interstitial-${Date.now()}-${currentCount}` });
-          }
-        });
-        feedCardsRef.current = newFeed;
-
-        const localSeenRaw = localStorage.getItem("seenCards");
-        let localSeenIds: string[] = [];
-        if (localSeenRaw) {
-          try {
-            const parsed = JSON.parse(localSeenRaw);
-            if (Array.isArray(parsed)) localSeenIds = parsed;
-          } catch (e) {
-            console.error("Failed to parse seenCards:", e);
-          }
+      newFeedItems.forEach((card) => {
+        newFeed.push(card);
+        currentCount++;
+        if (currentCount % 4 === 0) {
+          const interstitial = getRandomInterstitial();
+          newFeed.push({ ...interstitial, id: `interstitial-${Date.now()}-${currentCount}` });
         }
-        const newSeenIds = newFeed
-          .filter((c) => c.layoutVariant !== "interstitial")
-          .map((c) => c.base_id || c.id);
-
-        const mergedSeen = Array.from(new Set([...localSeenIds, ...newSeenIds]));
-        if (mergedSeen.length > 500) {
-          mergedSeen.splice(0, mergedSeen.length - 500);
-        }
-
-        localStorage.setItem(
-          "seenCards",
-          JSON.stringify(mergedSeen),
-        );
-
-        return newFeed;
       });
+      feedCardsRef.current = newFeed;
+
+      storage.write("seenCards", Array.from(new Set([...storage.seen(), ...newFeedItems.map(c => c.base_id || c.id)])).slice(-500));
+      setFeedCards(newFeed);
     } catch (err: unknown) {
+      setFeedError(true);
       console.error(err);
     } finally {
       isFetchingInfiniteRef.current = false;
       setIsFetchingInfinite(false);
     }
-  }, [phoneTab, isQuizSeeded]);
+  }, [phoneTab, isQuizSeeded, storage]);
 
   useEffect(() => {
     if (
       isQuizSeeded &&
       feedCardsRef.current.length === 0 &&
-      phoneTab !== "trail-view"
+      phoneTab === "explore"
     ) {
       fetchInfiniteFeed();
     }
@@ -305,7 +240,7 @@ export function useFeed(
       feedCards,
       activeTrailCards,
       isFetchingInfinite,
-      isFeedExhausted,
+      isFeedExhausted, feedError,
       trackCardInteraction,
       fetchInfiniteFeed,
       handleStartTrail,
@@ -316,7 +251,7 @@ export function useFeed(
       feedCards,
       activeTrailCards,
       isFetchingInfinite,
-      isFeedExhausted,
+      isFeedExhausted, feedError,
       trackCardInteraction,
       fetchInfiniteFeed,
       handleStartTrail,

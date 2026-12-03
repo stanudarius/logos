@@ -8,6 +8,7 @@ interface FeedTabProps {
   cards: FeedCard[];
   isLoading: boolean;
   isFeedExhausted: boolean;
+  feedError?: boolean;
   isTrailMode: boolean;
   onActiveCardChange: (index: number) => void;
   onFetchMore: () => void;
@@ -21,7 +22,7 @@ export const FeedTab: React.FC<FeedTabProps> = ({
   isActive,
   cards,
   isLoading,
-  isFeedExhausted,
+  isFeedExhausted, feedError,
   isTrailMode,
   onActiveCardChange,
   onFetchMore,
@@ -38,6 +39,7 @@ export const FeedTab: React.FC<FeedTabProps> = ({
       <ThoughtStream
         cards={cards}
         isLoading={isLoading}
+        feedError={feedError}
         isFeedExhausted={isFeedExhausted}
         onActiveCardChange={onActiveCardChange}
         onFetchMore={onFetchMore}

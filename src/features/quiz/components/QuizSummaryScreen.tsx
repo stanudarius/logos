@@ -16,9 +16,10 @@ export const QuizSummaryScreen: React.FC<QuizSummaryProps> = ({
   onComplete,
 }) => {
   const { handleStartTrail } = useFeedContext();
-  const { toggleSaveToVault, savedVaultCards } = useVaultContext();
+  const { toggleSaveToVault, savedVaultCards, vaultStatus } = useVaultContext();
   const { setActiveTrailIndex, setPhoneTab } = useNavigation();
   const [isFinishing, setIsFinishing] = useState(false);
+  const [saveError, setSaveError] = useState(false);
   const initialized = useRef(false);
 
   const selectedThinker = answers.thinker || "Socrates";
@@ -65,7 +66,7 @@ export const QuizSummaryScreen: React.FC<QuizSummaryProps> = ({
   const { p1, p2 } = getReflectionText();
 
   useEffect(() => {
-    if (initialized.current) return;
+    if (initialized.current || vaultStatus !== "ready") return;
     initialized.current = true;
 
     const setupAccount = async () => {
@@ -79,9 +80,10 @@ export const QuizSummaryScreen: React.FC<QuizSummaryProps> = ({
     };
 
     setupAccount();
-  }, [quotes, toggleSaveToVault, savedVaultCards]);
+  }, [quotes, toggleSaveToVault, savedVaultCards, vaultStatus]);
 
   const handleExplore = async () => {
+    setSaveError(false);
     setIsFinishing(true);
 
     try {
@@ -104,6 +106,8 @@ export const QuizSummaryScreen: React.FC<QuizSummaryProps> = ({
       // Complete onboarding even if a trail cannot be loaded. The main feed
       // remains available and can recover independently.
       await onComplete();
+    } catch {
+      setSaveError(true);
     } finally {
       setIsFinishing(false);
     }
@@ -140,6 +144,7 @@ export const QuizSummaryScreen: React.FC<QuizSummaryProps> = ({
 
         <div className="mt-auto"></div>
 
+        {saveError && <p role="alert">Your quiz could not be saved. Try again.</p>}
         <motion.button
           whileHover={{ scale: 1.01 }}
           whileTap={{ scale: 0.99 }}

@@ -9,7 +9,8 @@
     "start": "vite preview --host",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "mobile:sync": "npm run build && npx cap sync"
+    "mobile:sync": "npm run build && npx cap sync",
+    "test": "vitest run"
   },
   "dependencies": {
     "@capacitor/android": "^8.4.1",
@@ -32,12 +33,15 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.14",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^22.14.0",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
+    "jsdom": "^26.1.0",
     "tailwindcss": "^4.1.14",
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",
-    "vite": "^6.2.3"
+    "vite": "^6.2.3",
+    "vitest": "^3.2.7"
   }
 }

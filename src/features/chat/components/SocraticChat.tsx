@@ -79,13 +79,11 @@ const SocraticChat: React.FC<SocraticChatProps> = ({
       setInput("");
       setIsLoading(true);
 
-      try {
-        abortControllerRef.current = new AbortController();
-        const timeoutId = setTimeout(
-          () => abortControllerRef.current?.abort(),
-          30000,
-        );
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
 
+      try {
         const { data, error: invokeError } = await supabase.functions.invoke(
           "chat",
           {
@@ -95,22 +93,20 @@ const SocraticChat: React.FC<SocraticChatProps> = ({
               essayContext,
               messages: updatedMessages,
             },
-            signal: abortControllerRef.current.signal,
+            signal: controller.signal,
           },
         );
 
-        clearTimeout(timeoutId);
-
         if (invokeError) throw invokeError;
 
-        if (isMountedRef.current && data) {
+        if (typeof data?.reply !== "string" || !data.reply.trim()) throw new Error("Empty chat response");
+        if (isMountedRef.current) {
           setMessages((prev) => [
             ...prev,
             { id: nextMsgId(), role: "model", text: data.reply },
           ]);
         }
-      } catch (err: any) {
-        if (err.name === "AbortError") return;
+      } catch {
         if (isMountedRef.current) {
           setMessages((prev) => [
             ...prev,
@@ -122,6 +118,7 @@ const SocraticChat: React.FC<SocraticChatProps> = ({
           ]);
         }
       } finally {
+        clearTimeout(timeoutId);
         if (isMountedRef.current) {
           setIsLoading(false);
           inputRef.current?.focus();

@@ -95,12 +95,12 @@ export default function App() {
     setIsRecoveringPassword,
     isLoading,
     hasCompletedQuiz,
-    completeQuiz,
+    completeQuiz, profileFailed, retryProfile,
   } = useAppRouter();
 
   let content;
 
-  if (isLoading || (session && hasCompletedQuiz === undefined)) {
+  if (isLoading) {
     content = (
       <div className="flex items-center justify-center h-[100dvh] w-full bg-[#FAF8F3]">
         <div 
@@ -147,6 +147,8 @@ export default function App() {
         <AuthScreen />
       </div>
     );
+  } else if (profileFailed) {
+    content = <main role="alert" className="p-8">Your profile could not be loaded. <button onClick={retryProfile}>Try again</button></main>;
   } else if (!hasCompletedQuiz) {
     content = <QuizScreen onComplete={completeQuiz} />;
   } else {
@@ -157,10 +159,10 @@ export default function App() {
 
   return (
     <>
-      {session ? (
-        <NavigationProvider>
-          <FeedProvider>
-            <VaultProvider>{content}</VaultProvider>
+      {session && !isLoading && !isRecoveringPassword && !profileFailed ? (
+        <NavigationProvider key={session.user.id} enabled={hasCompletedQuiz}>
+          <FeedProvider userId={session.user.id} enabled={hasCompletedQuiz}>
+            <VaultProvider userId={session.user.id}>{content}</VaultProvider>
           </FeedProvider>
         </NavigationProvider>
       ) : (
