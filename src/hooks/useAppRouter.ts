@@ -12,7 +12,6 @@ export const useAppRouter = () => {
       currentRoute = "/auth";
     } else if (!profileFailed && !hasCompletedQuiz) {
       currentRoute = "/quiz";
-
     }
   }
 

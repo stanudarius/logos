@@ -12,7 +12,7 @@ interface VaultTabProps {
   savedVaultCards: SavedVaultCard[];
   setPhoneTab: (tab: PhoneTab) => void;
   updateVaultCardAnnotation: (cardId: string, annotation: string) => void;
-  assignToFolder: (cardId: string, folderId: string) => void;
+  assignToFolder: (cardId: string, folderId: string | undefined) => void;
   deleteFromVault: (cardId: string) => void;
 }
 

@@ -44,3 +44,27 @@ it("seeds after onboarding and retries a failed request before declaring exhaust
   await act(async()=>{await result.current.fetchInfiniteFeed()});
   expect(result.current.isFeedExhausted).toBe(true);
 });
+
+it("discards a delayed feed response after the reader leaves", async () => {
+  feedStorage("reader").write("quizSeeded", true);
+  let deliver!: (response: unknown) => void;
+  api.invoke.mockImplementation(() => new Promise(resolve => { deliver = resolve; }));
+  const { unmount } = renderHook(() => useFeed("explore", "reader", true));
+  await waitFor(() => expect(api.invoke).toHaveBeenCalledTimes(1));
+  const signal = api.invoke.mock.calls[0][1].signal;
+  unmount();
+  expect(signal.aborted).toBe(true);
+  await act(async () => deliver({data:[{id:"unread"}]}));
+  expect(feedStorage("reader").seen()).toEqual([]);
+});
+
+it("flushes a pending interaction to the correct reader on unmount", async () => {
+  const store = feedStorage("reader");
+  store.write("quizSeeded",true);
+  api.invoke.mockResolvedValue({data:[{id:"card",philosopher:"Plato",topic:"Ethics"}]});
+  const { result, unmount } = renderHook(() => useFeed("explore","reader",true));
+  await waitFor(() => expect(result.current.feedCards).toHaveLength(1));
+  act(() => result.current.trackCardInteraction(0, 3));
+  unmount();
+  expect(store.interests()).toEqual({Plato:3, Ethics:3});
+});

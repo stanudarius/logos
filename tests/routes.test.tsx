@@ -1,4 +1,3 @@
-import React from "react";
 import { act, renderHook, cleanup } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { NavigationProvider, useNavigation } from "../src/providers/NavigationProvider";

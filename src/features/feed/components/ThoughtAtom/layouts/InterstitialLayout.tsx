@@ -1,4 +1,3 @@
-import React from "react";
 import { motion } from "motion/react";
 import type { FeedCard } from "@/src/features/feed/types";
 import { descAnim } from "@/src/components/ui/sharedAnim";

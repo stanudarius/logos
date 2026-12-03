@@ -1,4 +1,3 @@
-import React from "react";
 import { motion } from "motion/react";
 import type { FeedCard } from "@/src/features/feed/types";
 import { Monogram } from "@/src/components/ui/Monogram";
@@ -24,7 +23,7 @@ export const ThesisLayout = ({ card }: { card: FeedCard }) => (
       className={TITLE_CLS}
       style={TITLE_STYLE}
     >
-      <FadeText text={card.explore_title} speed={0.015} delay={0.4} />
+      <FadeText text={card.explore_title} delay={0.4} />
     </motion.h1>
     <motion.p
       variants={descAnim}

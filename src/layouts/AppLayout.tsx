@@ -1,3 +1,4 @@
+import type { FeedCard } from "@/src/features/feed/types";
 import React, { useCallback, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { ParallaxBackground } from "@/src/components/ui/ParallaxBackground";
@@ -5,7 +6,6 @@ import SocraticChat from "@/src/features/chat/components/SocraticChat";
 
 import {
   useNavigation,
-  type PhoneTab,
 } from "@/src/providers/NavigationProvider";
 import { useFeedContext } from "@/src/features/feed/hooks/FeedProvider";
 import { useVaultContext } from "@/src/features/vault/hooks/VaultProvider";
@@ -30,12 +30,7 @@ export const AppLayout: React.FC = () => {
     setIsDeepDiveOpen,
   } = useNavigation();
 
-  const [isChatOpen, setIsChatOpen] = useState(false);
-  const [chatContext, setChatContext] = useState<{
-    philosopher: string;
-    topic: string;
-    essayContext: string;
-  } | null>(null);
+  const [chatCard, setChatCard] = useState<FeedCard | null>(null);
 
   const {
     feedCards,
@@ -44,31 +39,13 @@ export const AppLayout: React.FC = () => {
     isFeedExhausted, feedError,
     fetchInfiniteFeed,
     trackCardInteraction,
-    feedCardsRef,
-    activeTrailCardsRef,
     handleStartTrail,
   } = useFeedContext();
 
-  React.useEffect(() => {
-    if (isChatOpen) {
-      const activeCard = phoneTab === "trail-view"
-        ? activeTrailCards[activeTrailIndex]
-        : feedCards[activeExploreIndex];
-      
-      if (activeCard) {
-        setChatContext({
-          philosopher: activeCard.philosopher || "",
-          topic: activeCard.topic || "",
-          essayContext:
-            activeCard.presentation?.reading_parts
-              ?.map((p: any) => p.text)
-              .join(" ") || "",
-        });
-      } else {
-        setChatContext(null);
-      }
-    }
-  }, [isChatOpen, phoneTab, activeTrailIndex, activeExploreIndex, activeTrailCards, feedCards]);
+  const activeCard = phoneTab === "trail-view"
+    ? activeTrailCards[activeTrailIndex] : feedCards[activeExploreIndex];
+  const canChat = Boolean(activeCard?.philosopher && activeCard?.topic && activeCard.layoutVariant !== "interstitial");
+  const openChat = () => { if (canChat) setChatCard(activeCard); };
 
   const {
     savedVaultCards,
@@ -107,12 +84,12 @@ export const AppLayout: React.FC = () => {
     (index: number) => {
       const currentDeck =
         phoneTab === "trail-view"
-          ? activeTrailCardsRef.current
-          : feedCardsRef.current;
+          ? activeTrailCards
+          : feedCards;
       const card = currentDeck[index];
       if (card) toggleSaveToVault(card, index);
     },
-    [phoneTab, toggleSaveToVault, activeTrailCardsRef, feedCardsRef],
+    [phoneTab, toggleSaveToVault, activeTrailCards, feedCards],
   );
 
   const handleOpenDeepDive = useCallback(
@@ -140,11 +117,11 @@ export const AppLayout: React.FC = () => {
         activeTabId={activeTabId}
         setPhoneTab={(tab) => {
           setPhoneTab(tab);
-          setIsChatOpen(false);
+          setChatCard(null);
         }}
         savedVaultCardsCount={savedVaultCards.length}
         setIsConstellationOpen={setIsConstellationOpen}
-        setIsChatOpen={setIsChatOpen}
+        onOpenChat={openChat} canChat={canChat}
         setIsZenModeOpen={setIsZenModeOpen}
       />
 
@@ -152,7 +129,7 @@ export const AppLayout: React.FC = () => {
         <MobileHeader
           phoneTab={phoneTab}
           setIsZenModeOpen={setIsZenModeOpen}
-          setIsChatOpen={setIsChatOpen}
+          onOpenChat={openChat} canChat={canChat}
           setIsConstellationOpen={setIsConstellationOpen}
         />
 
@@ -206,7 +183,7 @@ export const AppLayout: React.FC = () => {
           />
 
           <AnimatePresence>
-            {isChatOpen && (
+            {chatCard && (
               <motion.div
                 initial={{ y: "100%" }}
                 animate={{ y: 0 }}
@@ -214,16 +191,12 @@ export const AppLayout: React.FC = () => {
                 transition={{ type: "tween", duration: 0.25, ease: "easeOut" }}
                 className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[100] w-full h-full sm:h-[85vh] sm:max-h-[850px] sm:min-h-[600px] sm:max-w-[420px] sm:rounded-[32px] sm:shadow-[0_20px_60px_rgba(0,0,0,0.15),0_8px_20px_rgba(0,0,0,0.1)] bg-white overflow-hidden flex flex-col"
               >
-                {(() => {
-                  return chatContext ? (
-                    <SocraticChat
-                      philosopher={chatContext.philosopher}
-                      topic={chatContext.topic}
-                      essayContext={chatContext.essayContext}
-                      onClose={() => setIsChatOpen(false)}
-                    />
-                  ) : null;
-                })()}
+                <SocraticChat
+                  philosopher={chatCard.philosopher}
+                  topic={chatCard.topic}
+                  essayContext={chatCard.presentation?.reading_parts?.map(part => part.text).join(" ") ?? ""}
+                  onClose={() => setChatCard(null)}
+                />
               </motion.div>
             )}
           </AnimatePresence>
@@ -234,7 +207,7 @@ export const AppLayout: React.FC = () => {
         activeTabId={activeTabId}
         setPhoneTab={(tab) => {
           setPhoneTab(tab);
-          setIsChatOpen(false);
+          setChatCard(null);
         }}
         savedVaultCardsCount={savedVaultCards.length}
       />

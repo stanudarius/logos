@@ -219,7 +219,7 @@ interface ConstellationMapProps {
 
 export const ConstellationMap: React.FC<ConstellationMapProps> = React.memo(
   ({ onClose, onFilterByThinker }) => {
-    const { nodes, edges, isLoading, error } = useConstellation();
+    const { nodes, edges, isLoading, error, refetch } = useConstellation();
     const [hoveredNode, setHoveredNode] = useState<string | null>(null);
     const [selectedNode, setSelectedNode] = useState<string | null>(null);
 
@@ -321,7 +321,8 @@ export const ConstellationMap: React.FC<ConstellationMapProps> = React.memo(
         {error && !isLoading && nodes.length === 0 && (
           <div className="fixed inset-0 z-10 flex items-center justify-center pointer-events-none">
             <p className="text-white/40 text-xs font-mono uppercase tracking-widest">
-              Could not load the constellation.
+              Could not load the constellation.{" "}
+              <button type="button" className="pointer-events-auto underline" onClick={refetch}>Try again</button>
             </p>
           </div>
         )}

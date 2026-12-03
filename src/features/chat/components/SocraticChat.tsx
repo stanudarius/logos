@@ -1,3 +1,5 @@
+import { chatRequest } from "../chatRequest";
+import { MAX_MESSAGE_TEXT_LENGTH } from "../../../../supabase/functions/_shared/chatLimits";
 import React, { useState, useCallback, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X, Send } from "lucide-react";
@@ -87,12 +89,7 @@ const SocraticChat: React.FC<SocraticChatProps> = ({
         const { data, error: invokeError } = await supabase.functions.invoke(
           "chat",
           {
-            body: {
-              philosopher,
-              topic,
-              essayContext,
-              messages: updatedMessages,
-            },
+            body: chatRequest(philosopher, topic, essayContext ?? "", updatedMessages),
             signal: controller.signal,
           },
         );
@@ -183,7 +180,7 @@ const SocraticChat: React.FC<SocraticChatProps> = ({
           style={{ scrollbarWidth: "thin" }}
         >
           <AnimatePresence initial={false}>
-            {messages.map((msg, i) => (
+            {messages.map((msg) => (
               <motion.div
                 key={msg.id}
                 initial={{ opacity: 0, y: 8, scale: 0.95 }}
@@ -275,6 +272,7 @@ const SocraticChat: React.FC<SocraticChatProps> = ({
         <div className="px-4 pt-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] border-t border-[#E8E4DC] bg-[#FAF8F3]">
           <div className="relative flex items-end gap-2">
             <textarea
+              maxLength={MAX_MESSAGE_TEXT_LENGTH}
               ref={inputRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}

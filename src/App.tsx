@@ -17,15 +17,10 @@ import {
 import { FeedProvider } from "@/src/features/feed/hooks/FeedProvider";
 import { VaultProvider } from "@/src/features/vault/hooks/VaultProvider";
 
-import { READING_TRAILS } from "@/src/data/trailsData";
+import { findTrailForThinker } from "@/src/features/trails/findTrailForThinker";
 import { useFeedContext } from "@/src/features/feed/hooks/FeedProvider";
 
 import { QuizScreen } from "@/src/features/quiz/components/QuizScreen";
-
-const PRECOMPUTED_TRAILS = READING_TRAILS.map((t) => ({
-  ...t,
-  lowerThinkerIds: t.thinkerIds.map((id) => id.toLowerCase()),
-}));
 
 const AuthenticatedApp = () => {
   const {
@@ -33,7 +28,6 @@ const AuthenticatedApp = () => {
     setIsConstellationOpen,
     isZenModeOpen,
     setIsZenModeOpen,
-    phoneTab,
     setPhoneTab,
     setActiveTrailIndex,
   } = useNavigation();
@@ -41,15 +35,7 @@ const AuthenticatedApp = () => {
 
   const filterByThinker = async (thinkerName: string) => {
     setIsConstellationOpen(false);
-    const searchName = thinkerName.toLowerCase();
-    const trail = PRECOMPUTED_TRAILS.find((t) =>
-      t.lowerThinkerIds.some(
-        (lowerTid) =>
-          lowerTid === searchName ||
-          searchName.includes(lowerTid) ||
-          lowerTid.includes(searchName)
-      )
-    );
+    const trail = findTrailForThinker(thinkerName);
 
     if (trail) {
       try {
@@ -80,7 +66,6 @@ const AuthenticatedApp = () => {
         {isZenModeOpen && (
           <ZenMode
             onClose={() => setIsZenModeOpen(false)}
-            onSessionComplete={() => {}}
           />
         )}
       </AnimatePresence>

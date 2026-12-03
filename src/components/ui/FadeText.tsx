@@ -1,15 +1,12 @@
-import React from "react";
 import { motion } from "motion/react";
 
 export const FadeText = ({
   text,
   className,
-  speed = 0.04,
   delay = 0.2,
 }: {
   text: string;
   className?: string;
-  speed?: number;
   delay?: number;
 }) => {
   return (

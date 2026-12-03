@@ -251,7 +251,7 @@ const ThoughtStream: React.FC<ThoughtStreamProps> = ({
           }
           index={index}
           isSaved={savedVaultCardIds.has(card.base_id || card.id)}
-          isActive={index === activeIndex}
+          isActive={isActiveTab && index === activeIndex}
           onToggleSave={onToggleSave}
           onOpenDeepDive={onOpenDeepDive}
           isTrailMode={isTrailMode}

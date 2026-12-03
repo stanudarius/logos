@@ -1,3 +1,4 @@
+import { findTrailForThinker } from "@/src/features/trails/findTrailForThinker";
 import React, { useEffect, useState, useRef } from "react";
 import { motion } from "motion/react";
 import { useFeedContext } from "@/src/features/feed/hooks/FeedProvider";
@@ -87,15 +88,7 @@ export const QuizSummaryScreen: React.FC<QuizSummaryProps> = ({
     setIsFinishing(true);
 
     try {
-      const trail =
-        READING_TRAILS.find((t) =>
-          t.thinkerIds.some(
-            (tid) =>
-              tid.toLowerCase() === selectedThinker.toLowerCase() ||
-              selectedThinker.toLowerCase().includes(tid.toLowerCase()) ||
-              tid.toLowerCase().includes(selectedThinker.toLowerCase()),
-          ),
-        ) || READING_TRAILS[0];
+      const trail = findTrailForThinker(selectedThinker) ?? READING_TRAILS[0];
 
       const success = trail ? await handleStartTrail(trail.id) : false;
       if (success) {

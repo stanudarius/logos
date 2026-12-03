@@ -49,7 +49,7 @@ const MiniConstellation: React.FC<MiniConstellationProps> = React.memo(
 
         let active = [...primary];
         let edges = [];
-        let context = [];
+        let context: typeof nodes = [];
 
         if (primary.length === 1) {
           const pId = primary[0].id;

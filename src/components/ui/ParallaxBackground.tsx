@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
 
 export const ParallaxBackground = () => {

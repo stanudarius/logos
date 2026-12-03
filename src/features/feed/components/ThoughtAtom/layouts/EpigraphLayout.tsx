@@ -1,4 +1,3 @@
-import React from "react";
 import { motion } from "motion/react";
 import type { FeedCard } from "@/src/features/feed/types";
 import { FadeText } from "@/src/components/ui/FadeText";
@@ -23,7 +22,7 @@ export const EpigraphLayout = ({ card }: { card: FeedCard }) => (
       className={TITLE_CLS}
       style={TITLE_STYLE}
     >
-      <FadeText text={card.explore_title} speed={0.015} delay={0.4} />
+      <FadeText text={card.explore_title} delay={0.4} />
     </motion.h1>
     <div className="atom-rule-bottom w-8 h-px bg-[#D4CFC5] mb-4 relative z-10" />
     <motion.p

@@ -1,6 +1,5 @@
 import React, { createContext, useContext, ReactNode } from "react";
 import { useFeed as useFeedHook } from "./useFeed";
-import type { FeedCard } from "@/src/features/feed/types";
 import { useNavigation } from "@/src/providers/NavigationProvider";
 
 type FeedContextType = ReturnType<typeof useFeedHook>;

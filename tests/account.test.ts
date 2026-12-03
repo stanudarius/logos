@@ -71,3 +71,32 @@ it("serializes document edits and rolls back only the failed update", async () =
   expect(result.current.vaultWriteError).toBe(true);
   expect(result.current.savedVaultCards[0]).toMatchObject({annotation:"new",user_folder:"ethics"});
 });
+
+it("queues edits to both card IDs while the initial vault read is pending", async () => {
+  let finishRead!: (rows: unknown) => void;
+  let finishFirstWrite!: () => void;
+  const writes: Record<string, unknown>[] = [];
+  api.from.mockReturnValue({
+    select: () => ({ eq: () => new Promise(resolve => { finishRead = resolve; }) }),
+    update: ({ card_data }: { card_data: Record<string, unknown> }) => ({
+      eq: () => ({ eq: async () => {
+        writes.push(card_data);
+        if (writes.length === 1) {
+          await new Promise<void>(resolve => { finishFirstWrite = resolve; });
+        }
+        return { error: null };
+      } }),
+    }),
+  });
+  const { result } = renderHook(() => useVault("reader", vi.fn()));
+  const annotation = result.current.updateVaultCardAnnotation("instance", "updated");
+  const folder = result.current.assignToFolder("canonical", "ethics");
+  await act(async () => finishRead({ data: [{ card_data: { id: "instance", base_id: "canonical" } }] }));
+  expect(writes).toHaveLength(1);
+  await act(async () => {
+    finishFirstWrite();
+    await Promise.all([annotation, folder]);
+  });
+  expect(writes).toHaveLength(2);
+  expect(writes[1]).toMatchObject({ annotation: "updated", user_folder: "ethics" });
+});

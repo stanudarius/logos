@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { supabase } from "@/src/lib/supabase";
 import type {
   Node,
@@ -10,12 +10,6 @@ interface ConstellationData {
   nodes: Node[];
   edges: GraphEdge[];
 }
-
-// Multiple components (ConstellationMap, one MiniConstellation per trail card)
-// mount this hook at once. Cache the result and share one in-flight request so
-// they don't each fire their own pair of Supabase queries for the same data.
-let cachedData: ConstellationData | null = null;
-let inFlightPromise: Promise<ConstellationData> | null = null;
 
 async function fetchConstellationData(): Promise<ConstellationData> {
   const [nodesResponse, edgesResponse] = await Promise.all([
@@ -44,69 +38,58 @@ async function fetchConstellationData(): Promise<ConstellationData> {
   return { nodes: fetchedNodes, edges: fetchedEdges };
 }
 
+type GraphSnapshot = ConstellationData & {
+  status: "idle" | "loading" | "ready" | "error";
+  error: Error | null;
+};
+
+let snapshot: GraphSnapshot = {
+  nodes: [],
+  edges: [],
+  status: "idle",
+  error: null,
+};
+const listeners = new Set<() => void>();
+
+function publish(next: GraphSnapshot) {
+  snapshot = next;
+  listeners.forEach((notify) => notify());
+}
+
+function subscribe(notify: () => void) {
+  listeners.add(notify);
+  return () => {
+    listeners.delete(notify);
+  };
+}
+
+async function loadGraph() {
+  if (snapshot.status === "loading" || snapshot.status === "ready") return;
+  publish({ ...snapshot, status: "loading", error: null });
+  try {
+    const data = await fetchConstellationData();
+    publish({ ...data, status: "ready", error: null });
+  } catch (cause) {
+    const error =
+      cause instanceof Error
+        ? cause
+        : new Error("Could not load the constellation");
+    publish({ ...snapshot, status: "error", error });
+  }
+}
+
+const getSnapshot = () => snapshot;
+
 export function useConstellation() {
-  const [nodes, setNodes] = useState<Node[]>(cachedData?.nodes ?? []);
-  const [edges, setEdges] = useState<GraphEdge[]>(cachedData?.edges ?? []);
-  const [isLoading, setIsLoading] = useState(!cachedData);
-  const [error, setError] = useState<Error | null>(null);
-
-  const refetch = useCallback(() => {
-    cachedData = null;
-    inFlightPromise = null;
-    setIsLoading(true);
-    setError(null);
-    
-    inFlightPromise = fetchConstellationData().catch((err) => {
-      inFlightPromise = null;
-      throw err;
-    });
-    
-    inFlightPromise
-      .then((data) => {
-        cachedData = data;
-        setNodes(data.nodes);
-        setEdges(data.edges);
-        setIsLoading(false);
-      })
-      .catch((err: any) => {
-        console.error("Error fetching constellation data:", err);
-        setError(err);
-        setIsLoading(false);
-      });
-  }, []);
-
+  const graph = useSyncExternalStore(subscribe, getSnapshot);
   useEffect(() => {
-    if (cachedData) return;
-    let isMounted = true;
-
-    if (!inFlightPromise) {
-      inFlightPromise = fetchConstellationData().catch((err) => {
-        inFlightPromise = null;
-        throw err;
-      });
-    }
-
-    inFlightPromise
-      .then((data) => {
-        cachedData = data;
-        if (isMounted) {
-          setNodes(data.nodes);
-          setEdges(data.edges);
-          setIsLoading(false);
-        }
-      })
-      .catch((err: any) => {
-        console.error("Error fetching constellation data:", err);
-        if (isMounted) {
-          setError(err);
-          setIsLoading(false);
-        }
-      });
-
-    return () => {
-      isMounted = false;
-    };
+    void loadGraph();
   }, []);
-
-  return { nodes, edges, isLoading, error, refetch };
+  return {
+    nodes: graph.nodes,
+    edges: graph.edges,
+    error: graph.error,
+    isLoading: graph.status === "idle" || graph.status === "loading",
+    refetch: loadGraph,
+  };
 }
