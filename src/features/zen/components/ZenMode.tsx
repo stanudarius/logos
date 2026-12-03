@@ -4,7 +4,6 @@ import { X, Play, Pause, RotateCcw } from "lucide-react";
 
 interface ZenModeProps {
   onClose: () => void;
-  onSessionComplete: () => void;
 }
 
 const DURATION_PRESETS = [
@@ -96,7 +95,7 @@ function createSoundscape(type: string, volume: number): (() => void) | null {
   }
 }
 
-const ZenMode: React.FC<ZenModeProps> = ({ onClose, onSessionComplete }) => {
+const ZenMode: React.FC<ZenModeProps> = ({ onClose }) => {
   const [selectedDuration, setSelectedDuration] = useState(
     DURATION_PRESETS[2].seconds,
   );
@@ -109,11 +108,6 @@ const ZenMode: React.FC<ZenModeProps> = ({ onClose, onSessionComplete }) => {
   const [selectedSound, setSelectedSound] = useState("rain");
   const cleanupAudioRef = useRef<(() => void) | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const onSessionCompleteRef = useRef(onSessionComplete);
-  useEffect(() => {
-    onSessionCompleteRef.current = onSessionComplete;
-  }, [onSessionComplete]);
 
   useEffect(() => {
     if (isRunning) {
@@ -133,12 +127,6 @@ const ZenMode: React.FC<ZenModeProps> = ({ onClose, onSessionComplete }) => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     }
   }, [isRunning, timeRemaining]);
-
-  // Fire the completion callback as its own effect, not from inside the
-  // setTimeRemaining updater above (updaters must stay pure).
-  useEffect(() => {
-    if (isComplete) onSessionCompleteRef.current();
-  }, [isComplete]);
 
   // Only one ZenMode instance is ever mounted at a time (gated by
   // isZenModeOpen), so it's safe to tear down the shared AudioContext here.

@@ -8,7 +8,8 @@ interface DesktopSidebarProps {
   setPhoneTab: (tab: PhoneTab) => void;
   savedVaultCardsCount: number;
   setIsConstellationOpen: (open: boolean) => void;
-  setIsChatOpen: (open: boolean) => void;
+  onOpenChat: () => void;
+  canChat: boolean;
   setIsZenModeOpen: (open: boolean) => void;
 }
 
@@ -17,7 +18,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   setPhoneTab,
   savedVaultCardsCount,
   setIsConstellationOpen,
-  setIsChatOpen,
+  onOpenChat,
+  canChat,
   setIsZenModeOpen,
 }) => {
   return (
@@ -86,7 +88,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         </button>
 
         <button
-          onClick={() => setIsChatOpen(true)}
+          onClick={onOpenChat}
+          disabled={!canChat}
           className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl transition-all text-left text-[#8A8A8E] hover:bg-[#E8E4DC]/60 hover:text-[#1C1C1E]"
         >
           <MessageCircle className="w-5 h-5 stroke-[2]" />

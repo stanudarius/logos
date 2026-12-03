@@ -1,3 +1,4 @@
+import { collectUnseen } from "./unseen.ts"
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2"
 import { corsHeaders } from "../_shared/cors.ts"
@@ -26,8 +27,13 @@ serve(async (req: any) => {
       { global: { headers: { Authorization: authHeader } } }
     )
 
-    const { data: allCards, error } = await supabaseClient.from('feed_cards').select('*').limit(100)
-    if (error) throw error
+    const allCards = await collectUnseen(new Set<string>(seenIds || []), async after => {
+      let query = supabaseClient.from('feed_cards').select('*').order('id').limit(100)
+      if (after !== null) query = query.gt('id', after)
+      const { data, error } = await query
+      if (error) throw error
+      return data || []
+    })
 
     const stacksMap = new Map<string, any[]>()
     for (const card of allCards || []) {
@@ -38,10 +44,7 @@ serve(async (req: any) => {
     }
     const stacksArray = Array.from(stacksMap.values())
 
-    const seenSet = new Set(seenIds || [])
     const availableStacks = stacksArray
-      .map(stack => stack.filter(card => !seenSet.has(card.id)))
-      .filter(stack => stack.length > 0)
 
     if (availableStacks.length === 0) {
       return new Response(JSON.stringify([]), {

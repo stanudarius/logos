@@ -1,114 +1,63 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/src/lib/supabase";
 import type { Session } from "@supabase/supabase-js";
 
+type Profile = { userId: string; complete?: boolean; failed?: boolean };
+
 export function useAuth() {
   const [session, setSession] = useState<Session | null>(null);
+  const [initialized, setInitialized] = useState(false);
   const [isRecoveringPassword, setIsRecoveringPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [hasCompletedQuiz, setHasCompletedQuiz] = useState<boolean | undefined>(undefined);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const owner = useRef<string | undefined>(undefined);
+  const userId = session?.user.id;
 
   useEffect(() => {
-    let isMounted = true;
-    let latestRequestId = 0;
-
-    const fetchProfile = async (userId: string) => {
-      const requestId = ++latestRequestId;
-      try {
-        const { data, error } = await supabase
-          .from("profiles")
-          .select("has_completed_quiz")
-          .eq("id", userId)
-          .single();
-
-        if (error && error.code !== "PGRST116") {
-          console.error("Error fetching profile:", error);
-        }
-
-        if (isMounted && requestId === latestRequestId) {
-          if (data) {
-            setHasCompletedQuiz(!!data.has_completed_quiz);
-          } else {
-            setHasCompletedQuiz(false);
-          }
-          setIsLoading(false);
-        }
-      } catch (err) {
-        console.error("Profile fetch error:", err);
-        if (isMounted && requestId === latestRequestId) setIsLoading(false);
+    // INITIAL_SESSION supplies the initial snapshot through the same stream as sign-in.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, next) => {
+      if (next?.user.id !== owner.current || !next) {
+        setProfile(null);
+        setIsRecoveringPassword(false);
       }
-    };
-
-    supabase.auth
-      .getSession()
-      .then(({ data: { session } }) => {
-        if (isMounted) {
-          setSession(session);
-          if (session?.user) {
-            fetchProfile(session.user.id);
-          } else {
-            setIsLoading(false);
-          }
-        }
-      })
-      .catch((err) => {
-        console.error("Auth session error:", err);
-        if (isMounted) setIsLoading(false);
-      });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (isMounted) {
-        setSession(session);
-        if (event === "PASSWORD_RECOVERY") {
-          setIsRecoveringPassword(true);
-        }
-        if (session?.user) {
-          setIsLoading(true);
-          fetchProfile(session.user.id);
-        } else {
-          setHasCompletedQuiz(false);
-          setIsLoading(false);
-        }
-      }
+      owner.current = next?.user.id;
+      if (event === "PASSWORD_RECOVERY" && next) setIsRecoveringPassword(true);
+      setSession(next);
+      setInitialized(true);
     });
-
-    return () => {
-      isMounted = false;
-      subscription.unsubscribe();
-    };
+    return () => subscription.unsubscribe();
   }, []);
 
-  const completeQuiz = async (preferences: Record<string, string>) => {
-    if (!session?.user) return;
-    try {
-      const { error } = await supabase
-        .from("profiles")
-        .upsert(
-          {
-            id: session.user.id,
-            has_completed_quiz: true,
-            quiz_preferences: preferences,
-          },
-          { onConflict: "id" },
-        );
-
-      if (error) throw error;
-      setHasCompletedQuiz(true);
-    } catch (err) {
-      console.error("Failed to update quiz status:", err);
-      setHasCompletedQuiz(false);
-      throw err;
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    async function load(id: string) {
+      try {
+        const { data, error } = await supabase.from("profiles")
+          .select("has_completed_quiz").eq("id", id).maybeSingle();
+        if (error) throw error;
+        if (active && owner.current === id) setProfile({ userId: id, complete: !!data?.has_completed_quiz });
+      } catch {
+        if (active && owner.current === id) setProfile({ userId: id, failed: true });
+      }
     }
-  };
+    void load(userId);
+    return () => { active = false; };
+  }, [userId, attempt]);
 
+  async function completeQuiz(preferences: Record<string, string>) {
+    if (!userId) throw new Error("Please sign in again.");
+    const { error } = await supabase.from("profiles").upsert({
+      id: userId, has_completed_quiz: true, quiz_preferences: preferences,
+    }, { onConflict: "id" });
+    if (error) throw error;
+    if (owner.current === userId) setProfile({ userId, complete: true });
+  }
   return {
-    session,
-    isRecoveringPassword,
-    setIsRecoveringPassword,
-    isLoading,
-    hasCompletedQuiz,
-    completeQuiz,
+    session, isRecoveringPassword, setIsRecoveringPassword, completeQuiz,
+    isLoading: !initialized || (!!userId && !isRecoveringPassword && profile?.userId !== userId),
+    hasCompletedQuiz: profile?.userId === userId && !!profile?.complete,
+    profileFailed: profile?.userId === userId && !!profile?.failed,
+    retryProfile: () => { setProfile(null); setAttempt(n => n + 1); },
   };
 }

@@ -1,10 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { corsHeaders } from "../_shared/cors.ts"
 
-const MAX_TOPIC_LENGTH = 200
-const MAX_ESSAY_CONTEXT_LENGTH = 8000
-const MAX_MESSAGE_TEXT_LENGTH = 2000
-const MAX_MESSAGES = 40
+import { MAX_TOPIC_LENGTH, MAX_ESSAY_CONTEXT_LENGTH, MAX_MESSAGES, MAX_MESSAGE_TEXT_LENGTH } from "../_shared/chatLimits.ts"
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {

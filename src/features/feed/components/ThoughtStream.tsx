@@ -13,6 +13,7 @@ interface ThoughtStreamProps {
   cards: FeedCard[];
   isLoading: boolean;
   isFeedExhausted?: boolean;
+  feedError?: boolean;
   onActiveCardChange: (index: number) => void;
   onFetchMore: () => void;
   savedVaultCardIds: Set<string>;
@@ -29,7 +30,7 @@ interface ThoughtStreamProps {
 const ThoughtStream: React.FC<ThoughtStreamProps> = ({
   cards,
   isLoading,
-  isFeedExhausted = false,
+  isFeedExhausted = false, feedError = false,
   onActiveCardChange,
   onFetchMore,
   savedVaultCardIds,
@@ -105,14 +106,7 @@ const ThoughtStream: React.FC<ThoughtStreamProps> = ({
                 }
               }
             }
-          } else {
-            const indexStr = entry.target.getAttribute("data-card-index");
-            if (indexStr !== null) {
-              const cardIndex = parseInt(indexStr, 10);
-              if (cardIndex < activeIndexRef.current) {
-                cardObserverRef.current?.unobserve(entry.target);
-              }
-            }
+
           }
         }
       },
@@ -123,7 +117,7 @@ const ThoughtStream: React.FC<ThoughtStreamProps> = ({
       cardObserverRef.current?.disconnect();
       cardObserverRef.current = null;
     };
-  }, [isActiveTab]);
+  }, [isActiveTab, cards[0]?.id]);
 
   // Observe newly-appended cards as the feed grows, or re-observe all if feed changes.
   useEffect(() => {
@@ -194,6 +188,7 @@ const ThoughtStream: React.FC<ThoughtStreamProps> = ({
   );
 
   useEffect(() => {
+    if (!isActiveTab) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (
         document.activeElement?.tagName === "INPUT" ||
@@ -212,13 +207,11 @@ const ThoughtStream: React.FC<ThoughtStreamProps> = ({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [scrollToCard]);
+  }, [scrollToCard, isActiveTab]);
 
   const [pendingReset, setPendingReset] = useState(false);
 
   useEffect(() => {
-    observedCountRef.current = 0;
-    
     if (isActiveTab) {
       const container = containerRef.current;
       if (container) {
@@ -258,13 +251,17 @@ const ThoughtStream: React.FC<ThoughtStreamProps> = ({
           }
           index={index}
           isSaved={savedVaultCardIds.has(card.base_id || card.id)}
-          isActive={index === activeIndex}
+          isActive={isActiveTab && index === activeIndex}
           onToggleSave={onToggleSave}
           onOpenDeepDive={onOpenDeepDive}
           isTrailMode={isTrailMode}
         />
       ))}
 
+      {feedError && !isLoading && <div role="alert" className="p-8 text-center">
+        <p>Could not load the thought stream.</p>
+        <button className="underline" onClick={onFetchMore}>Try again</button>
+      </div>}
       {cards.length === 0 && isLoading && (
         <div className="w-full h-full flex flex-col items-center justify-center space-y-12 snap-center shrink-0">
           {[1, 2].map((i) => (

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import { Reorder, motion, AnimatePresence } from "motion/react";
 import { FolderPlus, Folder, Trash2, X } from "lucide-react";
 import type { SavedVaultCard } from "@/src/features/vault/types";

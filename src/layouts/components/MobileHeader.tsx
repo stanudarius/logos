@@ -8,14 +8,16 @@ import {
 interface MobileHeaderProps {
   phoneTab: PhoneTab;
   setIsZenModeOpen: (open: boolean) => void;
-  setIsChatOpen: (open: boolean) => void;
+  onOpenChat: () => void;
+  canChat: boolean;
   setIsConstellationOpen: (open: boolean) => void;
 }
 
 export const MobileHeader: React.FC<MobileHeaderProps> = ({
   phoneTab,
   setIsZenModeOpen,
-  setIsChatOpen,
+  onOpenChat,
+  canChat,
   setIsConstellationOpen,
 }) => {
   const { isDeepDiveOpen } = useNavigation();
@@ -60,7 +62,8 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({
             <Timer className="w-3.5 h-3.5 text-[#1C1C1E]" />
           </button>
           <button
-            onClick={() => setIsChatOpen(true)}
+            onClick={onOpenChat}
+          disabled={!canChat}
             className="p-1.5 rounded-full bg-transparent hover:bg-[#1C1C1E]/5 transition-colors"
           >
             <MessageCircle className="w-3.5 h-3.5 text-[#1C1C1E]" />

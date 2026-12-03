@@ -1,5 +1,4 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
-import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { BookOpen, X, Heart, Share as ShareIcon } from "lucide-react";
 import type {
@@ -39,7 +38,6 @@ const ThoughtAtom: React.FC<ThoughtAtomProps> = ({
   const [showHeart, setShowHeart] = useState(false);
   const heartTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMountedRef = useRef(true);
-  const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -79,13 +77,11 @@ const ThoughtAtom: React.FC<ThoughtAtomProps> = ({
 
   return (
     <div
-      id={`thought-atom-${index}`}
       ref={containerRef}
       className="thought-atom relative overflow-hidden h-full w-full snap-center"
       data-card-index={index}
     >
       <motion.div
-        ref={cardRef}
         className={`h-full w-full bg-[#FAF8F3] flex flex-col relative select-none layout-${layoutVariant}`}
         onDoubleClick={handleDoubleTap}
       >

@@ -1,3 +1,5 @@
+import { chatRequest } from "../chatRequest";
+import { MAX_MESSAGE_TEXT_LENGTH } from "../../../../supabase/functions/_shared/chatLimits";
 import React, { useState, useCallback, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X, Send } from "lucide-react";
@@ -79,38 +81,29 @@ const SocraticChat: React.FC<SocraticChatProps> = ({
       setInput("");
       setIsLoading(true);
 
-      try {
-        abortControllerRef.current = new AbortController();
-        const timeoutId = setTimeout(
-          () => abortControllerRef.current?.abort(),
-          30000,
-        );
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
 
+      try {
         const { data, error: invokeError } = await supabase.functions.invoke(
           "chat",
           {
-            body: {
-              philosopher,
-              topic,
-              essayContext,
-              messages: updatedMessages,
-            },
-            signal: abortControllerRef.current.signal,
+            body: chatRequest(philosopher, topic, essayContext ?? "", updatedMessages),
+            signal: controller.signal,
           },
         );
 
-        clearTimeout(timeoutId);
-
         if (invokeError) throw invokeError;
 
-        if (isMountedRef.current && data) {
+        if (typeof data?.reply !== "string" || !data.reply.trim()) throw new Error("Empty chat response");
+        if (isMountedRef.current) {
           setMessages((prev) => [
             ...prev,
             { id: nextMsgId(), role: "model", text: data.reply },
           ]);
         }
-      } catch (err: any) {
-        if (err.name === "AbortError") return;
+      } catch {
         if (isMountedRef.current) {
           setMessages((prev) => [
             ...prev,
@@ -122,6 +115,7 @@ const SocraticChat: React.FC<SocraticChatProps> = ({
           ]);
         }
       } finally {
+        clearTimeout(timeoutId);
         if (isMountedRef.current) {
           setIsLoading(false);
           inputRef.current?.focus();
@@ -186,7 +180,7 @@ const SocraticChat: React.FC<SocraticChatProps> = ({
           style={{ scrollbarWidth: "thin" }}
         >
           <AnimatePresence initial={false}>
-            {messages.map((msg, i) => (
+            {messages.map((msg) => (
               <motion.div
                 key={msg.id}
                 initial={{ opacity: 0, y: 8, scale: 0.95 }}
@@ -278,6 +272,7 @@ const SocraticChat: React.FC<SocraticChatProps> = ({
         <div className="px-4 pt-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] border-t border-[#E8E4DC] bg-[#FAF8F3]">
           <div className="relative flex items-end gap-2">
             <textarea
+              maxLength={MAX_MESSAGE_TEXT_LENGTH}
               ref={inputRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}

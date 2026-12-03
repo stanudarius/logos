@@ -1,3 +1,4 @@
+import { findTrailForThinker } from "@/src/features/trails/findTrailForThinker";
 import React, { useEffect, useState, useRef } from "react";
 import { motion } from "motion/react";
 import { useFeedContext } from "@/src/features/feed/hooks/FeedProvider";
@@ -16,9 +17,10 @@ export const QuizSummaryScreen: React.FC<QuizSummaryProps> = ({
   onComplete,
 }) => {
   const { handleStartTrail } = useFeedContext();
-  const { toggleSaveToVault, savedVaultCards } = useVaultContext();
+  const { toggleSaveToVault, savedVaultCards, vaultStatus } = useVaultContext();
   const { setActiveTrailIndex, setPhoneTab } = useNavigation();
   const [isFinishing, setIsFinishing] = useState(false);
+  const [saveError, setSaveError] = useState(false);
   const initialized = useRef(false);
 
   const selectedThinker = answers.thinker || "Socrates";
@@ -65,7 +67,7 @@ export const QuizSummaryScreen: React.FC<QuizSummaryProps> = ({
   const { p1, p2 } = getReflectionText();
 
   useEffect(() => {
-    if (initialized.current) return;
+    if (initialized.current || vaultStatus !== "ready") return;
     initialized.current = true;
 
     const setupAccount = async () => {
@@ -79,21 +81,14 @@ export const QuizSummaryScreen: React.FC<QuizSummaryProps> = ({
     };
 
     setupAccount();
-  }, [quotes, toggleSaveToVault, savedVaultCards]);
+  }, [quotes, toggleSaveToVault, savedVaultCards, vaultStatus]);
 
   const handleExplore = async () => {
+    setSaveError(false);
     setIsFinishing(true);
 
     try {
-      const trail =
-        READING_TRAILS.find((t) =>
-          t.thinkerIds.some(
-            (tid) =>
-              tid.toLowerCase() === selectedThinker.toLowerCase() ||
-              selectedThinker.toLowerCase().includes(tid.toLowerCase()) ||
-              tid.toLowerCase().includes(selectedThinker.toLowerCase()),
-          ),
-        ) || READING_TRAILS[0];
+      const trail = findTrailForThinker(selectedThinker) ?? READING_TRAILS[0];
 
       const success = trail ? await handleStartTrail(trail.id) : false;
       if (success) {
@@ -104,6 +99,8 @@ export const QuizSummaryScreen: React.FC<QuizSummaryProps> = ({
       // Complete onboarding even if a trail cannot be loaded. The main feed
       // remains available and can recover independently.
       await onComplete();
+    } catch {
+      setSaveError(true);
     } finally {
       setIsFinishing(false);
     }
@@ -140,6 +137,7 @@ export const QuizSummaryScreen: React.FC<QuizSummaryProps> = ({
 
         <div className="mt-auto"></div>
 
+        {saveError && <p role="alert">Your quiz could not be saved. Try again.</p>}
         <motion.button
           whileHover={{ scale: 1.01 }}
           whileTap={{ scale: 0.99 }}

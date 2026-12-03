@@ -17,15 +17,10 @@ import {
 import { FeedProvider } from "@/src/features/feed/hooks/FeedProvider";
 import { VaultProvider } from "@/src/features/vault/hooks/VaultProvider";
 
-import { READING_TRAILS } from "@/src/data/trailsData";
+import { findTrailForThinker } from "@/src/features/trails/findTrailForThinker";
 import { useFeedContext } from "@/src/features/feed/hooks/FeedProvider";
 
 import { QuizScreen } from "@/src/features/quiz/components/QuizScreen";
-
-const PRECOMPUTED_TRAILS = READING_TRAILS.map((t) => ({
-  ...t,
-  lowerThinkerIds: t.thinkerIds.map((id) => id.toLowerCase()),
-}));
 
 const AuthenticatedApp = () => {
   const {
@@ -33,7 +28,6 @@ const AuthenticatedApp = () => {
     setIsConstellationOpen,
     isZenModeOpen,
     setIsZenModeOpen,
-    phoneTab,
     setPhoneTab,
     setActiveTrailIndex,
   } = useNavigation();
@@ -41,15 +35,7 @@ const AuthenticatedApp = () => {
 
   const filterByThinker = async (thinkerName: string) => {
     setIsConstellationOpen(false);
-    const searchName = thinkerName.toLowerCase();
-    const trail = PRECOMPUTED_TRAILS.find((t) =>
-      t.lowerThinkerIds.some(
-        (lowerTid) =>
-          lowerTid === searchName ||
-          searchName.includes(lowerTid) ||
-          lowerTid.includes(searchName)
-      )
-    );
+    const trail = findTrailForThinker(thinkerName);
 
     if (trail) {
       try {
@@ -80,7 +66,6 @@ const AuthenticatedApp = () => {
         {isZenModeOpen && (
           <ZenMode
             onClose={() => setIsZenModeOpen(false)}
-            onSessionComplete={() => {}}
           />
         )}
       </AnimatePresence>
@@ -95,12 +80,12 @@ export default function App() {
     setIsRecoveringPassword,
     isLoading,
     hasCompletedQuiz,
-    completeQuiz,
+    completeQuiz, profileFailed, retryProfile,
   } = useAppRouter();
 
   let content;
 
-  if (isLoading || (session && hasCompletedQuiz === undefined)) {
+  if (isLoading) {
     content = (
       <div className="flex items-center justify-center h-[100dvh] w-full bg-[#FAF8F3]">
         <div 
@@ -147,6 +132,8 @@ export default function App() {
         <AuthScreen />
       </div>
     );
+  } else if (profileFailed) {
+    content = <main role="alert" className="p-8">Your profile could not be loaded. <button onClick={retryProfile}>Try again</button></main>;
   } else if (!hasCompletedQuiz) {
     content = <QuizScreen onComplete={completeQuiz} />;
   } else {
@@ -157,10 +144,10 @@ export default function App() {
 
   return (
     <>
-      {session ? (
-        <NavigationProvider>
-          <FeedProvider>
-            <VaultProvider>{content}</VaultProvider>
+      {session && !isLoading && !isRecoveringPassword && !profileFailed ? (
+        <NavigationProvider key={session.user.id} enabled={hasCompletedQuiz}>
+          <FeedProvider userId={session.user.id} enabled={hasCompletedQuiz}>
+            <VaultProvider userId={session.user.id}>{content}</VaultProvider>
           </FeedProvider>
         </NavigationProvider>
       ) : (
